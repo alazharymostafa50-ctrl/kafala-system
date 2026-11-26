@@ -99,18 +99,27 @@
   // التوجيه التلقائي عند تغيير القوائم
   document.querySelectorAll('select[data-autosubmit]').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });
 
+  // بحث سريع: Ctrl+K أو ⌘K أو «/» ينقل المؤشر إلى خانة البحث العلوية
+  document.addEventListener('keydown', function (e) {
+    var q = document.querySelector('.topbar form.qs input');
+    if (!q) return;
+    var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.key === 'ك')) || (e.key === '/' && !typing)) { e.preventDefault(); q.focus(); q.select(); }
+  });
+
   // الرسوم البيانية
   var chartEl = document.getElementById('mainChart');
   if (chartEl && window.Chart) {
     var d = JSON.parse(chartEl.dataset.chart);
-    Chart.defaults.font.family = 'Cairo, sans-serif';
+    Chart.defaults.font.family = "'Plex Arabic', sans-serif";
+    Chart.defaults.color = '#737873';
     new Chart(chartEl, {
       type: 'bar',
       data: { labels: d.labels, datasets: [
-        { label: 'التبرعات المحصلة', data: d.donations, backgroundColor: '#11704f' },
-        { label: 'المستحق للأسر', data: d.due, backgroundColor: '#b8963e' },
-        { label: 'المصروف للأسر', data: d.disbursed, backgroundColor: '#7fb69a' },
-        { label: 'المصروفات الأخرى', data: d.expenses, backgroundColor: '#c97a2b' }
+        { label: 'التبرعات المحصلة', data: d.donations, backgroundColor: '#0b6b4f', borderRadius: 4 },
+        { label: 'المستحق للأسر', data: d.due, backgroundColor: '#c9b27a', borderRadius: 4 },
+        { label: 'المصروف للأسر', data: d.disbursed, backgroundColor: '#7fc8a6', borderRadius: 4 },
+        { label: 'المصروفات الأخرى', data: d.expenses, backgroundColor: '#d9a26b', borderRadius: 4 }
       ] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', rtl: true } },
         animation: false, scales: { x: { reverse: true }, y: { position: 'right', beginAtZero: true, ticks: { callback: function (v) { return v.toLocaleString('en-US'); } } } } }

@@ -30,6 +30,8 @@ module.exports = async (req, res) => {
     if (ms > 3000 || res.statusCode >= 500) console.log(`[slow/err] ${req.method} ${req.url} → ${res.statusCode} in ${ms}ms`);
     const p = (req.originalUrl || req.url || '').split('?')[0];
     if (/^\/(static|favicon|branding)/.test(p) || p === '/health') return;
+    // تسجيل الطلبات البطيئة أو الفاشلة فقط، بدل كتابة سطر في قاعدة البيانات مع كل طلب
+    if (ms <= 3000 && res.statusCode < 500) return;
     const db = require('../src/db');
     const sess = req.session ? (req.session.userId ? 'user' : req.session.pending2fa ? 'pending2fa' : 'anon') : 'none';
     db.query('INSERT INTO request_debug (method, path, status, location, has_cookie, session, ms) VALUES ($1,$2,$3,$4,$5,$6,$7)',

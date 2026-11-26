@@ -14,7 +14,7 @@ const { UserError } = require('../lib/util');
 
 const hasUsers = async () => !!(await db.one('SELECT 1 FROM users LIMIT 1'));
 const safeEq = (a, b) => { const x = Buffer.from(String(a).trim()); const y = Buffer.from(String(b).trim()); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-let fails = 0; let failT = 0;
+const throttle = require('../lib/throttle');
 
 router.use(h(async (req, res, next) => {
   // توجيه صفحة الدخول إلى التفعيل ما دام لا يوجد أي مستخدم
@@ -30,11 +30,10 @@ router.get('/setup', h(async (req, res) => {
 router.post('/setup', h(async (req, res) => {
   if (await hasUsers()) return res.redirect('/login');
   const back = (msg) => { flash(req, 'error', msg); res.redirect('/setup'); };
-  if (Date.now() - failT > 15 * 60 * 1000) fails = 0;
-  if (fails >= 10) return back('محاولات كثيرة. انتظر 15 دقيقة.');
+  if (await throttle.limited('setupkey', 'global', 10)) return back('محاولات كثيرة. انتظر 15 دقيقة.');
   const key = process.env.OWNER_SETUP_KEY;
   if (!key || key.length < 12) return back('مفتاح التفعيل غير مضبوط على الخادم.');
-  if (!safeEq(String(req.body.setup_key || '').trim(), key)) { fails++; failT = Date.now(); return back('مفتاح التفعيل غير صحيح'); }
+  if (!safeEq(String(req.body.setup_key || '').trim(), key)) { await throttle.fail('setupkey', 'global'); return back('مفتاح التفعيل غير صحيح'); }
   const username = String(req.body.username || '').trim().toLowerCase();
   if (!/^[a-z0-9_.-]{3,40}$/.test(username)) return back('اسم المستخدم يجب أن يكون 3-40 حرفًا إنجليزيًا أو أرقامًا');
   const fullName = String(req.body.full_name || '').trim();
@@ -65,11 +64,10 @@ router.get('/recover', h(async (req, res) => {
 
 router.post('/recover', h(async (req, res) => {
   const back = (msg) => { flash(req, 'error', msg); res.redirect('/recover'); };
-  if (Date.now() - failT > 15 * 60 * 1000) fails = 0;
-  if (fails >= 10) return back('محاولات كثيرة. انتظر 15 دقيقة.');
+  if (await throttle.limited('setupkey', 'global', 10)) return back('محاولات كثيرة. انتظر 15 دقيقة.');
   const key = process.env.OWNER_SETUP_KEY;
   if (!key || key.length < 12) return back('مفتاح التفعيل غير مضبوط على الخادم.');
-  if (!safeEq(String(req.body.setup_key || '').trim(), key)) { fails++; failT = Date.now(); return back('مفتاح التفعيل غير صحيح'); }
+  if (!safeEq(String(req.body.setup_key || '').trim(), key)) { await throttle.fail('setupkey', 'global'); return back('مفتاح التفعيل غير صحيح'); }
   const username = String(req.body.username || '').trim().toLowerCase();
   const u = await db.one(`SELECT u.id, u.username FROM users u WHERE lower(u.username)=$1 AND EXISTS (
     SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=u.id AND rp.permission_code='users.manage')`, [username]);

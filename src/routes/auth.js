@@ -9,18 +9,11 @@ const { UserError } = require('../lib/util');
 
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
-// تحديد محاولات الدخول لكل عنوان IP (في الذاكرة)
-const ipHits = new Map();
-function ipRec(ip) {
-  const now = Date.now();
-  const rec = ipHits.get(ip) || { n: 0, t: now };
-  if (now - rec.t > 15 * 60 * 1000) { rec.n = 0; rec.t = now; }
-  ipHits.set(ip, rec);
-  return rec;
-}
+// تحديد محاولات الدخول لكل عنوان IP (محفوظ في قاعدة البيانات ليعمل عبر كل نسخ الخادم)
 // يُحتسب الفشل فقط؛ أكثر من 30 محاولة فاشلة خلال 15 دقيقة من نفس العنوان تُحظر مؤقتًا
-const ipLimited = (ip) => ipRec(ip).n >= 30;
-const ipFail = (ip) => { ipRec(ip).n++; };
+const throttle = require('../lib/throttle');
+const ipLimited = (ip) => throttle.limited('ip', ip, 30);
+const ipFail = (ip) => throttle.fail('ip', ip).catch((e) => console.error('throttle', e.message));
 
 function passwordPolicy(p) {
   if (typeof p !== 'string' || p.length < 10) throw new UserError('كلمة المرور يجب ألا تقل عن 10 أحرف');
@@ -35,7 +28,7 @@ router.get('/login', (req, res) => {
 
 router.post('/login', h(async (req, res) => {
   const fail = (msg) => { ipFail(req.ip); flash(req, 'error', msg); res.redirect('/login'); };
-  if (ipLimited(req.ip)) return fail('محاولات كثيرة من هذا الجهاز. انتظر 15 دقيقة ثم حاول مجددًا.');
+  if (await ipLimited(req.ip)) return fail('محاولات كثيرة من هذا الجهاز. انتظر 15 دقيقة ثم حاول مجددًا.');
 
   // الخطوة الثانية: رمز المصادقة الثنائية
   if (req.session.pending2fa) {
@@ -142,7 +135,7 @@ router.get('/forgot', (req, res) => {
 });
 router.post('/forgot', h(async (req, res) => {
   const fail = (msg) => { ipFail(req.ip); flash(req, 'error', msg); res.redirect('/forgot'); };
-  if (ipLimited(req.ip)) return fail('محاولات كثيرة من هذا الجهاز. انتظر 15 دقيقة ثم حاول مجددًا.');
+  if (await ipLimited(req.ip)) return fail('محاولات كثيرة من هذا الجهاز. انتظر 15 دقيقة ثم حاول مجددًا.');
   const username = String(req.body.username || '').trim().toLowerCase();
   const code = normCode(req.body.code);
   const u = await db.one('SELECT * FROM users WHERE lower(username)=$1 AND is_active', [username]);
@@ -194,6 +187,6 @@ router.post('/account/2fa', requireLogin, h(async (req, res) => {
   res.redirect('/');
 }));
 
-router._resetIpLimits = () => ipHits.clear(); // للاختبارات فقط
+router._resetIpLimits = () => require('../db').query('DELETE FROM auth_failures'); // للاختبارات فقط
 module.exports = router;
 module.exports.passwordPolicy = passwordPolicy;

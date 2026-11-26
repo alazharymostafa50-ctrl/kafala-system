@@ -1,5 +1,6 @@
 # نسخة احتياطية يومية مشفرة لقاعدة البيانات (تشمل المستندات والتقارير المحفوظة)
-# تُحفظ كملف مرفق بتشغيل GitHub Actions لمدة 90 يومًا في هذا المستودع الخاص.
+# تُحفظ كملف مرفق بتشغيل GitHub Actions لمدة 90 يومًا. يجب أن يبقى المستودع خاصًا (Private).
+# إذا لم تُضبط الأسرار يفشل التشغيل ويصل تنبيه بالبريد، بدل أن يظهر ناجحًا دون نسخة.
 # المطلوب: أسرار المستودع BACKUP_DATABASE_URL (رابط Neon المباشر غير المجمّع) و BACKUP_KEY.
 name: daily-backup
 on:
@@ -29,11 +30,11 @@ jobs:
           BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
           STORAGE_DIR: ./storage
         run: |
-          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_KEY" ]; then echo "أسرار النسخ الاحتياطي غير مضبوطة بعد"; exit 0; fi
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_KEY" ]; then echo "::error::لم تُؤخذ نسخة احتياطية: أسرار المستودع BACKUP_DATABASE_URL و BACKUP_KEY غير مضبوطة"; exit 1; fi
           node scripts/backup.js --out backups
       - uses: actions/upload-artifact@v4
         with:
           name: kafala-backup-${{ github.run_number }}
           path: backups/*.kbak
           retention-days: 90
-          if-no-files-found: ignore
+          if-no-files-found: error

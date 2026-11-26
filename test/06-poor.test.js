@@ -12,7 +12,7 @@ test('قسم الفقراء: اختيار القسم بعد الدخول، وا�
   const ch = await admin.get('/choose');
   assert.match(ch.text, /الفقراء والمساكين/); assert.match(ch.text, /كفالة الأيتام/);
   const home = await admin.get('/poor');
-  assert.equal(home.status, 200); assert.match(home.text, /sec-poor/); assert.match(home.text, /الانتقال إلى كفالة الأيتام/);
+  assert.equal(home.status, 200); assert.match(home.text, /sec-poor/); assert.match(home.text, /class="secswitch"[\s\S]*href="\/">كفالة الأيتام/);
 });
 
 test('قسم الفقراء: الحالات والتحقق من الرقم القومي ومنع التكرار', async () => {

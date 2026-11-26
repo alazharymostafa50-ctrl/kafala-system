@@ -1,57 +1,47 @@
 <%- include('partials/head', { title }) %>
 <% const m = (c) => fmt(U.fromCents(c)); %>
-<div class="pagehead">
-  <div><h1>أهلًا <%= user.full_name.split(' ')[0] %> 👋</h1><p>ماذا تريد أن تفعل اليوم؟ — شهر <b><%= U.periodLabel(period) %></b></p></div>
-  <form method="get" class="btns noprint"><label class="muted small" for="period" style="margin:0">تغيير الشهر</label>
+<% const firstName = user.full_name.split(' ')[0]; %>
+<div class="pagehead hello">
+  <div><h1>أهلًا <%= firstName %></h1>
+    <p><% if (can('entitlements.view') && d.run) { %>صرف شهر <b><%= U.periodLabel(period) %></b> مكتمل بنسبة <b><%= d.ent.pct %>%</b><% const n = d.ent.none; const left = n === 1 ? 'أسرة واحدة' : n === 2 ? 'أسرتان' : n <= 10 ? n + ' أسر' : n + ' أسرة'; %><%= n ? '، و' + (n === 1 ? 'بقيت ' : n === 2 ? 'بقيت ' : 'بقيت ') + left + ' لم ' + (n === 2 ? 'تستلما' : 'تستلم') + '.' : '، واستلمت كل الأسر.' %><% } else { %>شهر <b><%= U.periodLabel(period) %></b><% } %></p></div>
+  <form method="get" class="btns noprint"><label class="muted small" for="period" style="margin:0">الشهر</label>
     <input type="month" id="period" name="period" value="<%= period %>" style="width:170px"><button class="btn sec">عرض</button></form>
 </div>
-<% if (demo.exists) { %><div class="alert warning" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap"><span>⚠️ يحتوي النظام على <b>بيانات تجريبية</b> (مكتوب بجانبها «تجريبي»). احذفها قبل بدء العمل الفعلي.</span><% if (can('settings.manage')) { %><a class="btn sm danger" href="/admin/settings#demo"><%- icon('trash') %> حذف البيانات التجريبية</a><% } %></div><% } %>
+<% if (demo.exists) { %><div class="alert warning" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap"><span>يحتوي النظام على <b>بيانات تجريبية</b> (مكتوب بجانبها «تجريبي»). احذفها قبل بدء العمل الفعلي.</span><% if (can('settings.manage')) { %><a class="btn sm danger" href="/admin/settings#demo"><%- icon('trash') %> حذف البيانات التجريبية</a><% } %></div><% } %>
 
-<div class="tiles">
-  <% if (can('families.edit')) { %><a class="tile" href="/families/new"><%- icon('plus') %>إضافة أسرة جديدة<small>تسجيل أسرة وولي الأمر</small></a><% } %>
-  <% if (can('families.view')) { %><a class="tile" href="/families"><%- icon('search') %>البحث عن أسرة<small>بالاسم أو رقم الملف أو الجوال</small></a><% } %>
-  <% if (can('entitlements.view')) { %><a class="tile" href="/entitlements/<%= period %>"><%- icon('calendar') %>صرف الشهر<small>تسجيل من استلم ومن لم يستلم</small></a><% } %>
-  <% if (can('entitlements.view') && can('reports.export')) { %><a class="tile gold" href="/entitlements/<%= period %>/sheet" target="_blank" rel="noopener"><%- icon('print') %>كشف التوقيع بالاستلام<small>طباعة كشف الشهر للتوقيع</small></a>
-  <a class="tile gold" href="/entitlements/<%= period %>/receipts-compact" target="_blank" rel="noopener"><%- icon('doc') %>كشف الاستلام المجمّع<small>كل الأسر في جدول بالتوقيع</small></a><% } %>
-  <% if (can('donations.edit')) { %><a class="tile" href="/donations/new"><%- icon('donation') %>تسجيل تبرع<small>تبرع أو مساهمة كفيل</small></a><% } %>
-  <% if (can('expenses.edit')) { %><a class="tile" href="/expenses/new"><%- icon('expense') %>تسجيل مصروف</a><% } %>
-  <% if (can('sponsors.edit')) { %><a class="tile" href="/sponsors/new"><%- icon('sponsor') %>إضافة كفيل</a><% } %>
-  <% if (can('reports.view')) { %><a class="tile" href="/reports?period=<%= period %>&type=financial&go=1"><%- icon('report') %>التقرير الشهري<small>طباعة وتصدير</small></a><% } %>
-  <% if (can('settings.manage')) { %><a class="tile" href="/admin/backup.xlsx"><%- icon('doc') %>تنزيل نسخة احتياطية<small>كل البيانات في ملف Excel</small></a><% } %>
-</div>
+<% const att = [
+  [can('entitlements.view') && d.run, '/entitlements/' + period + '?only=unpaid', 'أسر لم تستلم هذا الشهر', d.ent.none],
+  [can('eligibility.view'), '/eligibility', 'أيتام يحتاجون مراجعة استحقاق', d.adm.members.needs_review],
+  [can('eligibility.view'), '/eligibility?tab=reviews', 'طلبات بانتظار قرار (زواج وغيره)', d.reviews],
+  [can('documents.approve'), '/families', 'مستندات بانتظار الاعتماد', d.pendingDocs],
+  [can('eligibility.view'), '/eligibility?tab=sponsor', 'أسر بلا كفيل', d.adm.noSponsor],
+  [can('eligibility.view'), '/eligibility?tab=documents', 'مستندات ناقصة أو منتهية', d.adm.docIssues],
+  [can('expenses.approve') || can('expenses.pay'), '/expenses?status=pending_approval', 'مصروفات بانتظار الاعتماد أو الدفع', d.pendingExp],
+].filter(a => a[0]).sort((a, b) => (b[3] ? 1 : 0) - (a[3] ? 1 : 0)); %>
 
-<% if (can('entitlements.view')) { %>
-<div class="card">
-  <div class="cardhead"><h2>صرف شهر <%= U.periodLabel(period) %></h2>
-    <% if (d.run) { %><a class="btn sec" href="/entitlements/<%= period %>">فتح كشف الصرف</a><% } %></div>
-  <% if (!d.run) { %>
-    <p>لم يُنشأ كشف هذا الشهر بعد.</p>
-    <% if (can('entitlements.generate')) { %><form method="post" action="/entitlements/generate" data-confirm="إنشاء كشف <%= U.periodLabel(period) %> لكل الأسر النشطة؟"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="period" value="<%= period %>"><button class="btn lg"><%- icon('plus') %> إنشاء كشف الشهر</button></form><% } %>
-  <% } else { %>
-    <div class="grid g4" style="margin-bottom:.4rem">
-      <div><div class="muted small">الكفالة</div><b class="num" style="font-size:1.2rem"><%= m(d.ent.kafala) %></b></div>
-      <div><div class="muted small">الإعانة</div><b class="num" style="font-size:1.2rem"><%= m(d.ent.aid) %></b></div>
-      <div><div class="muted small">تم صرفه</div><b class="num" style="font-size:1.2rem;color:var(--success)"><%= m(d.ent.paid) %></b></div>
-      <div><div class="muted small">المتبقي</div><b class="num" style="font-size:1.2rem;color:var(--danger)"><%= m(d.ent.remaining) %></b></div>
-    </div>
-    <div class="bigprogress"><i style="width:<%= d.ent.pct %>%"></i></div>
-    <p class="small" style="margin:0">تم الصرف <b><%= d.ent.pct %>%</b> — استلم بالكامل <b><%= d.ent.full %></b> أسرة · جزئيًا <b><%= d.ent.partial %></b> · لم يستلم <b><%= d.ent.none %></b> من <%= d.ent.families %> أسرة (<%= cur %>)</p>
+<div class="dash-hero">
+  <% if (can('entitlements.view')) { %>
+  <section class="monthcard" aria-label="صرف الشهر">
+    <div class="lbl">صرف شهر <%= U.periodLabel(period) %></div>
+    <% if (!d.run) { %>
+      <div class="big">لم يُنشأ كشف هذا الشهر بعد</div>
+      <% if (can('entitlements.generate')) { %><form method="post" action="/entitlements/generate" class="acts" data-confirm="إنشاء كشف <%= U.periodLabel(period) %> لكل الأسر النشطة؟"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="period" value="<%= period %>"><button class="btn w lg"><%- icon('plus') %> إنشاء كشف الشهر</button></form><% } %>
+    <% } else { const fam = d.ent.families || 1; %>
+      <div class="big num" style="text-align:right;direction:rtl"><%= m(d.ent.paid) %> <small>من <%= m(d.ent.due) %> <%= cur %></small></div>
+      <div class="track" aria-hidden="true"><i style="width:<%= (d.ent.full / fam * 100).toFixed(1) %>%;background:#7ee2b8"></i><i style="width:<%= (d.ent.partial / fam * 100).toFixed(1) %>%;background:#f2c76b"></i></div>
+      <div class="legend"><span style="--c:#7ee2b8">استلم بالكامل <b><%= d.ent.full %></b></span><span style="--c:#f2c76b">جزئيًا <b><%= d.ent.partial %></b></span><span style="--c:rgba(255,255,255,.3)">لم يستلم <b><%= d.ent.none %></b></span><span>المتبقي <b class="num"><%= m(d.ent.remaining) %> <%= cur %></b></span></div>
+      <div class="acts">
+        <a class="btn w" href="/entitlements/<%= period %>">متابعة الصرف ←</a>
+        <% if (can('reports.export')) { %><a class="btn" href="/entitlements/<%= period %>/sheet" target="_blank" rel="noopener"><%- icon('print') %> كشف التوقيع</a>
+        <a class="btn" href="/entitlements/<%= period %>/receipts-compact" target="_blank" rel="noopener"><%- icon('doc') %> الكشف المجمّع</a><% } %>
+      </div>
+    <% } %>
+  </section>
   <% } %>
-</div>
-<% } %>
-
-<div class="section-title">تحتاج انتباهك</div>
-<div class="attention" style="margin-bottom:1.2rem">
-  <% const att = [
-    [can('entitlements.view') && d.run, '/entitlements/' + period + '?only=unpaid', 'أسر لم تستلم هذا الشهر', d.ent.none],
-    [can('eligibility.view'), '/eligibility', 'أيتام يحتاجون مراجعة استحقاق', d.adm.members.needs_review],
-    [can('eligibility.view'), '/eligibility?tab=reviews', 'طلبات بانتظار قرار (زواج وغيره)', d.reviews],
-    [can('documents.approve'), '/families', 'مستندات بانتظار الاعتماد', d.pendingDocs],
-    [can('eligibility.view'), '/eligibility?tab=documents', 'مستندات ناقصة أو منتهية', d.adm.docIssues],
-    [can('eligibility.view'), '/eligibility?tab=sponsor', 'أسر بلا كفيل', d.adm.noSponsor],
-    [can('expenses.approve') || can('expenses.pay'), '/expenses?status=pending_approval', 'مصروفات بانتظار الاعتماد أو الدفع', d.pendingExp],
-  ].filter(a => a[0]); %>
-  <% att.forEach(a => { %><a href="<%= a[1] %>" class="<%= a[3] ? '' : 'ok' %>"><span><%= a[2] %></span><b><%= a[3] ? a[3] : '✓' %></b></a><% }) %>
+  <section class="attn" aria-labelledby="attn-h">
+    <h2 id="attn-h">تحتاج انتباهك <small>الأهم أولًا</small></h2>
+    <% att.forEach(a => { %><a href="<%= a[1] %>" class="<%= a[3] ? '' : 'ok' %>"><b><%= a[3] ? a[3] : '✓' %></b><span><%= a[2] %></span><i aria-hidden="true">←</i></a><% }) %>
+  </section>
 </div>
 
 <div class="kpis">
@@ -59,6 +49,18 @@
   <div class="kpi"><div class="k">الأيتام المستحقون</div><div class="v"><%= d.adm.members.eligible_orphans %></div></div>
   <a class="kpi gold" href="/sponsors?status=active"><div class="k">الكفلاء النشطون</div><div class="v"><%= d.adm.activeSponsors %></div></a>
   <% if (showFin) { %><div class="kpi gold"><div class="k">الرصيد المتاح الآن (<%= cur %>)</div><div class="v num"><%= m(d.available) %></div></div><% } %>
+</div>
+
+<div class="section-title">إجراءات سريعة</div>
+<div class="tiles">
+  <% if (can('families.edit')) { %><a class="tile" href="/families/new"><%- icon('plus') %>إضافة أسرة جديدة<small>تسجيل أسرة وولي الأمر</small></a><% } %>
+  <% if (can('families.view')) { %><a class="tile" href="/families"><%- icon('search') %>البحث عن أسرة<small>بالاسم أو رقم الملف أو الجوال</small></a><% } %>
+  <% if (can('entitlements.view')) { %><a class="tile" href="/entitlements/<%= period %>"><%- icon('calendar') %>صرف الشهر<small>من استلم ومن لم يستلم</small></a><% } %>
+  <% if (can('donations.edit')) { %><a class="tile" href="/donations/new"><%- icon('donation') %>تسجيل تبرع<small>تبرع أو مساهمة كفيل</small></a><% } %>
+  <% if (can('expenses.edit')) { %><a class="tile" href="/expenses/new"><%- icon('expense') %>تسجيل مصروف<small>مصروف من الصندوق</small></a><% } %>
+  <% if (can('sponsors.edit')) { %><a class="tile" href="/sponsors/new"><%- icon('sponsor') %>إضافة كفيل<small>كفيل جديد وتعهده</small></a><% } %>
+  <% if (can('reports.view')) { %><a class="tile" href="/reports?period=<%= period %>&type=financial&go=1"><%- icon('report') %>التقرير الشهري<small>طباعة وتصدير</small></a><% } %>
+  <% if (can('settings.manage')) { %><a class="tile" href="/admin/backup.xlsx"><%- icon('doc') %>نسخة احتياطية<small>كل البيانات في ملف Excel</small></a><% } %>
 </div>
 
 <% if (showFin) { %>

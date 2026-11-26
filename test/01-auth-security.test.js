@@ -168,7 +168,7 @@ test('استعادة حساب المدير بمفتاح التفعيل تفك ا
 test('استعادة كلمة المرور بكود استرجاع يُستخدم مرة واحدة', async () => {
   const { login, db, getApp } = require('./helpers');
   const request = require('supertest');
-  require('../src/routes/auth')._resetIpLimits();
+  await require('../src/routes/auth')._resetIpLimits();
   const u = await login('boss', 'Fresh12345pass');
   const r = await u.post('/account/recovery-codes', { current_password: 'Fresh12345pass' });
   assert.equal(r.status, 200, String(r.headers.location));
